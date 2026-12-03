@@ -1,4 +1,5 @@
 const express = require('express');
+const XLSX = require('xlsx');
 const { pool } = require('../config/db');
 const { requireAuth } = require('../middleware/auth');
 
@@ -167,6 +168,51 @@ router.post('/batch', async (req, res) => {
   }
 
   res.json({ processed: results.length, results });
+});
+
+// GET /api/deals/export — download all deals as Excel
+router.get('/export', async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT d.company_name, d.brand, d.founders, d.sector, d.location,
+            d.funding_ask, d.stage, d.priority, d.ai_score,
+            d.description, d.founder_background, d.poc, d.notes,
+            d.deck_link, d.date_added
+     FROM deals d
+     ORDER BY d.date_added DESC, d.id DESC`
+  );
+
+  const data = rows.map((d) => ({
+    'Company':            d.company_name || '',
+    'Brand':              d.brand || '',
+    'Founders':           Array.isArray(d.founders) ? d.founders.join(', ') : (d.founders || ''),
+    'Sector':             d.sector || '',
+    'Location':           d.location || '',
+    'Funding Ask':        d.funding_ask || '',
+    'Stage':              d.stage || '',
+    'Priority':           d.priority || '',
+    'AI Score':           d.ai_score ?? '',
+    'Description':        d.description || '',
+    'Founder Background': d.founder_background || '',
+    'POC':                d.poc || '',
+    'Notes':              d.notes || '',
+    'Deck Link':          d.deck_link || '',
+    'Date Added':         d.date_added ? new Date(d.date_added).toISOString().slice(0, 10) : '',
+  }));
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.json_to_sheet(data);
+  ws['!cols'] = [
+    { wch: 25 }, { wch: 20 }, { wch: 30 }, { wch: 14 }, { wch: 20 },
+    { wch: 14 }, { wch: 14 }, { wch: 10 }, { wch: 9  },
+    { wch: 50 }, { wch: 40 }, { wch: 8  }, { wch: 50 },
+    { wch: 40 }, { wch: 12 },
+  ];
+  XLSX.utils.book_append_sheet(wb, ws, 'Deals');
+
+  const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  res.setHeader('Content-Disposition', 'attachment; filename="xeed-crm-deals.xlsx"');
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.send(buf);
 });
 
 module.exports = router;

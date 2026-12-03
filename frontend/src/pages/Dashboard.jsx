@@ -124,8 +124,13 @@ export default function Dashboard() {
   const exportToSheets = async () => {
     setExporting(true);
     try {
-      await api.post('/gmail/sheets-export');
-      alert('Export complete — Google Sheet has been updated.');
+      const res = await api.get('/deals/export', { responseType: 'blob' });
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'xeed-crm-deals.xlsx';
+      a.click();
+      URL.revokeObjectURL(url);
     } catch (err) {
       alert('Export failed: ' + (err.response?.data?.error || err.message));
     } finally {
