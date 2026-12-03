@@ -128,7 +128,7 @@ export default function Dashboard() {
       const url = URL.createObjectURL(res.data);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'xeed-crm-deals.xlsx';
+      a.download = 'xeed-crm-deals.csv';
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
